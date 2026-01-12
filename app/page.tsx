@@ -1,66 +1,121 @@
-import Image from "next/image";
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
 import styles from "./page.module.css";
 
-export default function Home() {
+type Item = {
+  key: string;
+  title: string;
+  value: number;
+  currency: string;
+  changePct?: number;
+  buy?: number;
+  sell?: number;
+  source: string;
+};
+
+type Group = {
+  id: string;
+  title: string;
+  items: Item[];
+};
+
+type Payload = {
+  updatedAt: string;
+  groups: Group[];
+};
+
+const fmt = (n: number) =>
+  new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 }).format(n);
+
+const pct = (n?: number) =>
+  n == null ? "-" : `${n > 0 ? "+" : ""}${n.toFixed(2)}%`;
+
+export default function Page() {
+  const [data, setData] = useState<Payload | null>(null);
+
+  useEffect(() => {
+    const load = async () => {
+      const r = await fetch("/api/prices", { cache: "no-store" });
+      setData(await r.json());
+    };
+    load();
+  }, []);
+
+  const flat = useMemo(
+    () => (data ? data.groups.flatMap(g => g.items) : []),
+    [data]
+  );
+
+  const hero = useMemo(() => {
+    const wanted = ["GA", "USDTRY", "EURTRY", "XAGUSD", "BTC"];
+    return flat.filter(i => wanted.includes(i.key));
+  }, [flat]);
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>To get started, edit the page.tsx file.</h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+    <main className={styles.container}>
+      {/* HEADER */}
+      <header className={styles.header}>
+        <h1 className={styles.logo}>GramVeri</h1>
+        <span className={styles.sub}>Anlık Piyasa Verileri</span>
+      </header>
+
+      {/* HERO / ÖNE ÇIKANLAR */}
+      <section className={styles.heroGrid}>
+        {hero.map(i => (
+          <div key={i.key} className={styles.heroCard}>
+            <div className={styles.heroTop}>
+              <span className={styles.heroTitle}>{i.title}</span>
+              <span
+                className={
+                  i.changePct && i.changePct < 0
+                    ? styles.neg
+                    : styles.pos
+                }
+              >
+                {pct(i.changePct)}
+              </span>
+            </div>
+            <div className={styles.heroValue}>
+              {fmt(i.value)} <span>{i.currency}</span>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      {/* ALT BÖLÜMLER */}
+      {data?.groups.map(g => (
+        <section key={g.id} className={styles.block}>
+          <h2 className={styles.blockTitle}>{g.title}</h2>
+
+          <div className={styles.tableWrap}>
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  <th>Varlık</th>
+                  <th>Fiyat</th>
+                  <th>Değişim</th>
+                  <th>Alış</th>
+                  <th>Satış</th>
+                </tr>
+              </thead>
+              <tbody>
+                {g.items.map(i => (
+                  <tr key={i.key}>
+                    <td>{i.title}</td>
+                    <td>{fmt(i.value)} {i.currency}</td>
+                    <td className={i.changePct && i.changePct < 0 ? styles.neg : styles.pos}>
+                      {pct(i.changePct)}
+                    </td>
+                    <td>{i.buy ? fmt(i.buy) : "-"}</td>
+                    <td>{i.sell ? fmt(i.sell) : "-"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ))}
+    </main>
   );
 }
